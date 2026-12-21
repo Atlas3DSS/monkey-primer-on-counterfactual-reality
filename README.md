@@ -8,7 +8,7 @@ Written for curious non-specialists, writers, engineers outside machine learning
 
 ## The 60-Second Summary
 
-Most modern AI systems flatten everything — words, speech, vision, exact memory, arithmetic, and personal knowledge — into one giant static weight file built on top of a flat 2D token grid. When a new model drops, you throw your adapters away and start over; when a model retries a task, it can overwrite working answers with garbage; when a sensory channel degrades, collapsed representations smear out the contrast that would have saved it.
+Most modern AI systems flatten everything: words, speech, vision, exact memory, arithmetic, and personal knowledge - into one giant static weight file built on top of a flat 2D token grid. When a new model drops, you throw your adapters away and start over; when a model retries a task, it can overwrite working answers with garbage; when a sensory channel degrades, collapsed representations smear out the contrast that would have saved it.
 
 This research program takes the opposite engineering posture:
 
