@@ -1,0 +1,67 @@
+{
+  "title": "A Monkey Primer on Counterfactual Reality",
+  "slug": "monkey-primer-on-counterfactual-reality",
+  "version": "1.0.0",
+  "date": "2026-12-21",
+  "license": "LicenseRef-MITNC-1.0",
+  "audience": "Curious non-specialists, writers, engineers outside ML, and skeptical technical reviewers",
+  "epistemic_contract": {
+    "default_prior": "S=0 (Assume Crap until broken against classical baselines on real data)",
+    "certifies_zero_unknowns": false,
+    "blind_seals_preserved": [
+      "EXPERIMENT_3H empirical outcomes (0 bits disclosed)",
+      "Active blind human/clinical evaluation vaults (0 bits disclosed)",
+      "Queued blind frontier benchmark vaults (0 bits disclosed)"
+    ]
+  },
+  "chapters": [
+    {
+      "id": "00",
+      "path": "docs/00_HOW_TO_READ_AND_THE_MONKEY_FILTER.md",
+      "title": "How to Read This Primer & The Monkey Filter",
+      "core_ideas": ["Assume Crap (S=0)", "Thank -> Break -> Rebuild", "Belnap 4-state logic", "WTAF Boundary (M39)"]
+    },
+    {
+      "id": "01",
+      "path": "docs/01_THE_BLACK_EMPTY_ROOM.md",
+      "title": "The Black Empty Room",
+      "core_ideas": ["Rigid shared axis vs shifting pointers", "Why flat 2D word grids lose meaning", "Thick lexical intersection", "Calibration poles"]
+    },
+    {
+      "id": "02",
+      "path": "docs/02_TLPQ_AND_THE_SMALL_INTEGER_LADDER.md",
+      "title": "TLPQ & The Small-Integer Ladder (1 -> 2 -> 3 -> 4 -> 5)",
+      "core_ideas": ["Time, Layer, Perspective, Quotient", "Reversibility with logged residuals", "Why flattening fails", "Small-integer structural roles"]
+    },
+    {
+      "id": "03",
+      "path": "docs/03_MOLT_AND_BOLT_KNEES_AND_BEYOND_MOE_VS_DENSE.md",
+      "title": "Molt & Bolt, Finding Knees, and Why Dense vs. MoE Is the Wrong Question",
+      "core_ideas": ["Molt & Bolt", "Bullion & Collar", "Planck / Flea / Ant knees", "INT4 vs FP8 & radial shells", "Operator-at-the-right-knee"]
+    },
+    {
+      "id": "04",
+      "path": "docs/04_MONKEY_BALL_RATCHET_AND_MONKEY_RATCHET_BALL.md",
+      "title": "Monkey Ball Ratchet & Monkey Ratchet Ball",
+      "core_ideas": ["Monkey Ratchet (M80)", "Monkey Ball (M81)", "Monotonic commit-or-keep (M49)", "Non-commutative composites", "Flea-Bitten Mirror Twin Darkly (M83)", "Causal DDB op-code pop"]
+    },
+    {
+      "id": "05",
+      "path": "docs/05_MULTI_SPECTRAL_STACKING_AND_TEXTURE.md",
+      "title": "Multi-Spectral Stacking, Texture & The MicroLED Analogy",
+      "core_ideas": ["Eyes / Ears / Mouth-Hands + Global Pointer", "Astronomy spectral stacking", "Sign-language classifier predicates", "Fractional scale & quaternion polarization", "Honest wins vs kills"]
+    },
+    {
+      "id": "06",
+      "path": "docs/06_THE_SEVEN_LAYER_FRAMEWORK.md",
+      "title": "The Complete Seven-Layer Conceptual Framework",
+      "core_ideas": ["Layers 0 through 6", "Architecture diagram", "Verified vs Falsified vs Open scorecard"]
+    },
+    {
+      "id": "07",
+      "path": "docs/07_PLAIN_ENGLISH_GLOSSARY.md",
+      "title": "Plain-English Glossary & Anti-Math-Washing Guide",
+      "core_ideas": ["Plain meaning", "Classical anchor", "What each term is NOT"]
+    }
+  ]
+}
