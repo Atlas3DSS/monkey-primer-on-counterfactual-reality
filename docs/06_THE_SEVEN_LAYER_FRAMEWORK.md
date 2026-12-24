@@ -38,10 +38,10 @@ flowchart TD
 
 ### Layer 2 — Geometry-Aware Compression & Precision Knees
 - **Architecture-Specific Precision Knees:**
-  - Pure Transformers, Vision Encoders, Image/Video VAEs, and DiTs hold `0.988–0.999` cosine at 4-bit Balanced AWQ and `3.000 bpw` Hexagonal Weyl-$A_2$ (`5–12×` smaller, `0.0` IEEE-754 disk-reload diff).
+  - Pure Transformers, Vision Encoders, Image/Video VAEs, and DiTs hold `0.9888–0.99998` AWQ INT4 cosine (`0.9658–0.9811` Weyl-$A_2$ `3.000 bpw` payload; per-group scale metadata included in `.w2.xz` disk bytes) at `5.01–6.38×` smaller footprint vs. BF16 (`~10–12.8×` vs. FP32) and `0` IEEE-754 disk-reload mismatches (`W9-1`: `Whisper-small.en` `75.09 MB` in `40.3 s` on `Tesla V100-PCIE-32GB`; `W9-2`: `Flux2-VAE`/`Wan v2`/`LTX-2.5`/`7.1B DiT` in `821.21 s` on `NVIDIA RTX PRO 6000 Blackwell 96 GiB` + `AMD Ryzen 9 5900XT / 62 GiB RAM`, prereg `293eb1601091e55f...`).
   - Hybrid linear-RNN/GDN layers cliff at INT4 (`0.87–0.89`) and sit on an `FP8-E4M3` knee (`0.983–0.993`).
-  - Real speech activations concentrate radially near the origin (`7-gon` hyperbolic radial shells beat flat `6-gon` by `-29.0%` MSE on `Whisper-small.en` activations; angle vs. radius split remains an open falsification test).
-- **0-Byte Procedural Pretraining (`PPT`):** Deterministic structural warm-start at `0` stored weight bytes (`+0.168 bpb` online gain on unseen `enwik8` stacking at `96.68%` additivity with C++20 Direct-RC match mixing).
+  - Real speech activations concentrate radially near the origin (`W9-6B`, `Tesla V100-PCIE-32GB`, `68.14 s`: `7-gon` hyperbolic radial shells `0.007638` MSE beat flat `6-gon` `0.010761` MSE by `-29.0%` on `Whisper-small.en` 2D activations; follow-up `W10-1/W10-1B` in `Atlas3DSS/hutter-t0-eprocess-sheaf-blind-twin@cd84be5` on `RTX 3090 24 GiB` falsified `7-gon` on `22/22` full model layers and showed `8-gon matched shells` win PTQ while `kmeans64`/`6-gon` invert under QAT).
+- **0-Byte Procedural Pretraining (`PPT`):** Deterministic structural warm-start at `0` stored weight bytes (`W9-4` on `NVIDIA RTX PRO 6000 Blackwell 96 GiB` + `62 GiB RAM`, `1,277.4 s` suite / `93.56 s` `iso_P2_ppt_unfrozen`, `9.98M` TXL: `+0.16825 bpb` online gain on unseen `10 MB enwik8` stacking at `96.68%` additivity with `C++20 Direct-RC` `+0.43418 bpb`; companion evidence in `Atlas3DSS/hutter-t0-eprocess-sheaf-blind-twin@cd84be5`, where `Track B` `25 MB` stream shows monotonic quintile decay `[+1.26165 .. +0.00315] bpb`).
 
 ### Layer 3 — Scale-Stratified Ephemeral Operators (Beyond Dense vs. MoE)
 - **Planck (`~128 B`):** Switch / polarity steering.

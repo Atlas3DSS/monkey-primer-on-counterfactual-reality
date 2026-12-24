@@ -12,14 +12,49 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-FORBIDDEN_PATTERNS = [
+FORBIDDEN_MD_PATTERNS = [
     ("AI_ANTITHESIS_CLICHE", re.compile(r"\bThis isn['’]t\b[^.\n]{1,80}[—–-]\s*it['’]s\b", re.I)),
     ("AI_SIGNPOST_CLICHE", re.compile(r"\b(And here['’]s the kicker|Sounds obvious|The good part\s*[—–-])", re.I)),
     ("AI_HYPE_ADJECTIVE", re.compile(r"\b(rock-solid|game-changing|trivially|bulldoze)\b", re.I)),
-    ("LOCAL_PATH_LEAK", re.compile(r"/home/orwel|/mnt/storage|/tmp/exp12", re.I)),
-    ("BLIND_VAULT_LEAK", re.compile(r"exp3h_deictic_sheaf_20261214|slp-auslan-voice|176196058223869952|blind_keys_0444", re.I)),
     ("INTERNAL_AGENT_CHATTER", re.compile(r"\b(sb send|sb attest|job-122[0-9]|att-[0-9a-f]{8})\b")),
 ]
+
+FORBIDDEN_PATH_PATTERNS = [
+    ("LOCAL_HOME_LEAK", re.compile(r"(?<![A-Za-z0-9.-])/home/[a-zA-Z0-9._-]+")),
+    ("LOCAL_USERS_LEAK", re.compile(r"(?<![A-Za-z0-9.-])/Users/[a-zA-Z0-9._-]+")),
+    ("LOCAL_WIN_USERS_LEAK", re.compile(r"[A-Za-z]:\\Users\\[a-zA-Z0-9._-]+")),
+]
+
+# SHA-256[:16] lowercase hashes of internal host mount paths and sealed blind-vault
+# identifiers (matching phd-crosstalk-*/scripts/verify_domain_repo.py; zero plaintext).
+FORBIDDEN_TOKEN_SHA256_16 = frozenset(
+    {
+        "58d7ca86ea8e4c91",
+        "7ec9ca65846d8f92",
+        "c4455baea9727a20",
+        "6761bca9dc5f3303",
+        "c428c138655fe4c9",
+        "65433676392413ba",
+    }
+)
+
+
+def scan_tracked_leaks(text: str) -> list[str]:
+    hits: list[str] = []
+    for label, pat in FORBIDDEN_PATH_PATTERNS:
+        m = pat.search(text)
+        if m:
+            hits.append(f"{label}:{m.group(0)!r}")
+    seen: set[str] = set()
+    for raw in re.findall(r"/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+|[A-Za-z0-9_-]{8,}", text):
+        low = raw.lower()
+        if low in seen:
+            continue
+        seen.add(low)
+        h = hashlib.sha256(low.encode("utf-8")).hexdigest()[:16]
+        if h in FORBIDDEN_TOKEN_SHA256_16:
+            hits.append(f"BLIND_OR_PATH_SHA256:{h}")
+    return hits
 
 LINK_RE = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
 HEADING_RE = re.compile(r"^#{1,6}\s+(.*)$", re.M)
@@ -99,7 +134,7 @@ def verify() -> int:
         rel = md.relative_to(ROOT).as_posix()
         txt = md.read_text(encoding="utf-8")
 
-        for label, pat in FORBIDDEN_PATTERNS:
+        for label, pat in FORBIDDEN_MD_PATTERNS:
             m = pat.search(txt)
             if m:
                 errors.append(f"{rel}: forbidden {label} matched {m.group(0)!r}")
@@ -115,6 +150,13 @@ def verify() -> int:
                 continue
             if anchor and resolved in heading_cache and anchor not in heading_cache[resolved]:
                 errors.append(f"{rel}: broken anchor #{anchor} in {resolved.relative_to(ROOT).as_posix()}")
+
+    # 3b. Scan ALL tracked files (including verifier scripts) for local path or blind-vault leaks
+    for p in tracked_files():
+        rel = p.relative_to(ROOT).as_posix()
+        txt = p.read_text(encoding="utf-8")
+        for hit in scan_tracked_leaks(txt):
+            errors.append(f"{rel}: leak detected ({hit})")
 
     # 4. SHA256SUMS verification
     sums_path = ROOT / "SHA256SUMS.txt"
