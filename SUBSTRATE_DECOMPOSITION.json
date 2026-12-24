@@ -1,0 +1,115 @@
+{
+  "schema": "atlas_phase2_substrate_decomposition/v1",
+  "repo": "monkey-primer-on-counterfactual-reality",
+  "phase": "phase2_atomic_substrate_decomposition",
+  "transition": "t1->t2",
+  "t1_commit_sha": "5aabd56",
+  "status": "DECOMPOSED_PUSHED_DOWN",
+  "note": "Pushed scripts/verify_primer.py down to precompiled T1 regex FSAs, C-level hashlib.file_digest, single-pass tracked file reads/hashes (eliminating 2 redundant directory walks and 2 redundant markdown read passes), and an optional cross-file safe-token cache (1.379x in-process verify() speedup, 1.187x CLI wall speedup, zero external dependencies).",
+  "certifies_zero_unknowns": false,
+  "hardware_and_runtime": {
+    "os": "Linux",
+    "python": "python3 (pure Python stdlib, CPU)",
+    "dependencies": [
+      "python_stdlib"
+    ],
+    "gpu_required": false
+  },
+  "tier_summary": {
+    "T0_VL_EXACT": [
+      "scripts/verify_primer.py:FORBIDDEN_TOKEN_SHA256_16",
+      "scripts/verify_primer.py:sha256_file",
+      "scripts/verify_primer.py:write_sha256sums",
+      "primer_manifest.json",
+      "SHA256SUMS.txt"
+    ],
+    "T1_NGRAM_LUT": [
+      "scripts/verify_primer.py:FORBIDDEN_MD_PATTERNS",
+      "scripts/verify_primer.py:FORBIDDEN_PATH_PATTERNS",
+      "scripts/verify_primer.py:TOKEN_SCAN_RE",
+      "scripts/verify_primer.py:LINK_RE",
+      "scripts/verify_primer.py:HEADING_RE",
+      "scripts/verify_primer.py:_SLUG_MARKDOWN_RE",
+      "scripts/verify_primer.py:_SLUG_PUNCT_RE",
+      "scripts/verify_primer.py:_SLUG_SPACE_RE",
+      "scripts/verify_primer.py:scan_tracked_leaks",
+      "scripts/verify_primer.py:slugify_heading"
+    ],
+    "T2_LOW_LEVEL_KERNEL": [
+      "scripts/verify_primer.py:tracked_files",
+      "scripts/verify_primer.py:verify",
+      "scripts/verify_primer.py:main"
+    ],
+    "T3_MINIMAL_NEURAL_RESIDUAL": []
+  },
+  "modules": [
+    {
+      "path": "scripts/verify_primer.py",
+      "tier": "T1_NGRAM_LUT",
+      "substrate": "Zero-dependency pure Python stdlib verifier combining T0 SHA-256 ledgers and T1 precompiled regex FSAs",
+      "functions": [
+        {
+          "name": "scan_tracked_leaks",
+          "tier": "T1_NGRAM_LUT",
+          "action": "PUSHED_DOWN_PRECOMPILED_FSA_AND_SAFE_CACHE",
+          "change": "Replaced per-call re.findall with precompiled TOKEN_SCAN_RE and added optional cross-file safe_token_cache (default None)",
+          "parity": "exact leak detection equivalence"
+        },
+        {
+          "name": "slugify_heading",
+          "tier": "T1_NGRAM_LUT",
+          "action": "PUSHED_DOWN_PRECOMPILED_FSA",
+          "change": "Replaced 3 per-call re.sub patterns with module-level precompiled regex constants"
+        },
+        {
+          "name": "sha256_file",
+          "tier": "T0_VL_EXACT",
+          "action": "PUSHED_DOWN_C_DIGEST",
+          "change": "Uses C-level hashlib.file_digest when available (Python >= 3.11) with chunked fallback"
+        },
+        {
+          "name": "tracked_files",
+          "tier": "T2_LOW_LEVEL_KERNEL",
+          "action": "ALREADY_MINIMAL_ATOMIC"
+        },
+        {
+          "name": "write_sha256sums",
+          "tier": "T0_VL_EXACT",
+          "action": "ALREADY_MINIMAL_ATOMIC"
+        },
+        {
+          "name": "verify",
+          "tier": "T2_LOW_LEVEL_KERNEL",
+          "action": "PUSHED_DOWN_SINGLE_PASS_IO",
+          "change": "Reads and hashes each tracked file once instead of 3 separate rglob + read passes, sharing safe_token_cache across files",
+          "parity": "exact exit code and stdout parity",
+          "measured_delta": {
+            "workload": "14 tracked files / 8 chapters (10 reps median in-process CPU; 5 reps median CLI subprocess)",
+            "in_process_t1_ms": 28.56,
+            "in_process_t2_ms": 20.71,
+            "in_process_speedup_x": 1.379,
+            "cli_t1_ms": 62.55,
+            "cli_t2_ms": 52.69,
+            "cli_speedup_x": 1.187
+          },
+          "kill_predicate": "Reject if any broken link, broken anchor, forbidden style, blind-vault leak, or SHA-256 mismatch is missed"
+        },
+        {
+          "name": "main",
+          "tier": "T2_LOW_LEVEL_KERNEL",
+          "action": "ALREADY_MINIMAL_ATOMIC"
+        }
+      ]
+    },
+    {
+      "path": "docs/",
+      "tier": "T0_VL_EXACT",
+      "substrate": "Static plain-English Markdown primer chapters (8 chapters + glossary, zero executable code)",
+      "functions": []
+    }
+  ],
+  "limitations_and_unknowns": [
+    "Subprocess CLI wall time (~52.7 ms) is now dominated by CPython interpreter startup (~32 ms); remaining verifier logic runs in ~20.7 ms in-process.",
+    "Repo is primarily a documentation primer (10 Markdown files, 1 manifest JSON, 1 pure-stdlib verifier script) with zero neural model weights."
+  ]
+}

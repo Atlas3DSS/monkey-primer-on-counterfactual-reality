@@ -39,21 +39,32 @@ FORBIDDEN_TOKEN_SHA256_16 = frozenset(
 )
 
 
-def scan_tracked_leaks(text: str) -> list[str]:
+TOKEN_SCAN_RE = re.compile(r"/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+|[A-Za-z0-9_-]{8,}")
+_SLUG_MARKDOWN_RE = re.compile(r"[`*_~]")
+_SLUG_PUNCT_RE = re.compile(r"[^\w\s-]")
+_SLUG_SPACE_RE = re.compile(r"\s+")
+
+
+def scan_tracked_leaks(
+    text: str,
+    safe_token_cache: set[str] | None = None,
+) -> list[str]:
     hits: list[str] = []
     for label, pat in FORBIDDEN_PATH_PATTERNS:
         m = pat.search(text)
         if m:
             hits.append(f"{label}:{m.group(0)!r}")
     seen: set[str] = set()
-    for raw in re.findall(r"/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+|[A-Za-z0-9_-]{8,}", text):
+    for raw in TOKEN_SCAN_RE.findall(text):
         low = raw.lower()
-        if low in seen:
+        if low in seen or (safe_token_cache is not None and low in safe_token_cache):
             continue
         seen.add(low)
         h = hashlib.sha256(low.encode("utf-8")).hexdigest()[:16]
         if h in FORBIDDEN_TOKEN_SHA256_16:
             hits.append(f"BLIND_OR_PATH_SHA256:{h}")
+        elif safe_token_cache is not None:
+            safe_token_cache.add(low)
     return hits
 
 LINK_RE = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
@@ -62,18 +73,20 @@ HEADING_RE = re.compile(r"^#{1,6}\s+(.*)$", re.M)
 
 def slugify_heading(title: str) -> str:
     s = title.strip().lower()
-    s = re.sub(r"[`*_~]", "", s)
-    s = re.sub(r"[^\w\s-]", "", s)
-    s = re.sub(r"\s+", "-", s)
+    s = _SLUG_MARKDOWN_RE.sub("", s)
+    s = _SLUG_PUNCT_RE.sub("", s)
+    s = _SLUG_SPACE_RE.sub("-", s)
     return s
 
 
 def sha256_file(path: pathlib.Path) -> str:
-    h = hashlib.sha256()
     with path.open("rb") as f:
+        if hasattr(hashlib, "file_digest"):
+            return hashlib.file_digest(f, "sha256").hexdigest()
+        h = hashlib.sha256()
         for chunk in iter(lambda: f.read(65536), b""):
             h.update(chunk)
-    return h.hexdigest()
+        return h.hexdigest()
 
 
 def tracked_files() -> list[pathlib.Path]:
@@ -119,20 +132,32 @@ def verify() -> int:
         if not (ROOT / req).exists():
             errors.append(f"Missing required file: {req}")
 
+    # Single-pass file read: hash + decode every tracked file once
+    all_tracked = tracked_files()
+    file_texts: dict[pathlib.Path, str] = {}
+    actual_hashes: dict[str, str] = {}
+    for p in all_tracked:
+        raw = p.read_bytes()
+        rel = p.relative_to(ROOT).as_posix()
+        actual_hashes[rel] = hashlib.sha256(raw).hexdigest()
+        file_texts[p.resolve()] = raw.decode("utf-8")
+
     # 3. Markdown links, anchors, and style/blind-seal lint
     md_files = [ROOT / "README.md", ROOT / "ACKNOWLEDGEMENTS.md"] + sorted((ROOT / "docs").glob("*.md"))
     heading_cache: dict[pathlib.Path, set[str]] = {}
     for md in md_files:
-        if not md.exists():
+        resolved_md = md.resolve()
+        txt = file_texts.get(resolved_md)
+        if txt is None:
             continue
-        txt = md.read_text(encoding="utf-8")
-        heading_cache[md.resolve()] = {slugify_heading(m.group(1)) for m in HEADING_RE.finditer(txt)}
+        heading_cache[resolved_md] = {slugify_heading(m.group(1)) for m in HEADING_RE.finditer(txt)}
 
     for md in md_files:
-        if not md.exists():
+        resolved_md = md.resolve()
+        txt = file_texts.get(resolved_md)
+        if txt is None:
             continue
         rel = md.relative_to(ROOT).as_posix()
-        txt = md.read_text(encoding="utf-8")
 
         for label, pat in FORBIDDEN_MD_PATTERNS:
             m = pat.search(txt)
@@ -144,7 +169,7 @@ def verify() -> int:
             if target.startswith(("http://", "https://", "mailto:")):
                 continue
             path_part, _, anchor = target.partition("#")
-            resolved = (md.parent / path_part).resolve() if path_part else md.resolve()
+            resolved = (md.parent / path_part).resolve() if path_part else resolved_md
             if not resolved.exists():
                 errors.append(f"{rel}: broken link target {target!r}")
                 continue
@@ -152,10 +177,11 @@ def verify() -> int:
                 errors.append(f"{rel}: broken anchor #{anchor} in {resolved.relative_to(ROOT).as_posix()}")
 
     # 3b. Scan ALL tracked files (including verifier scripts) for local path or blind-vault leaks
-    for p in tracked_files():
+    safe_token_cache: set[str] = set()
+    for p in all_tracked:
         rel = p.relative_to(ROOT).as_posix()
-        txt = p.read_text(encoding="utf-8")
-        for hit in scan_tracked_leaks(txt):
+        txt = file_texts[p.resolve()]
+        for hit in scan_tracked_leaks(txt, safe_token_cache=safe_token_cache):
             errors.append(f"{rel}: leak detected ({hit})")
 
     # 4. SHA256SUMS verification
@@ -167,13 +193,12 @@ def verify() -> int:
                 continue
             digest, rel = line.split("  ", 1)
             listed[rel] = digest
-        actual = {p.relative_to(ROOT).as_posix(): sha256_file(p) for p in tracked_files()}
-        if set(listed.keys()) != set(actual.keys()):
+        if set(listed.keys()) != set(actual_hashes.keys()):
             errors.append(
-                f"SHA256SUMS file set mismatch: missing={sorted(set(actual) - set(listed))}, "
-                f"extra={sorted(set(listed) - set(actual))}"
+                f"SHA256SUMS file set mismatch: missing={sorted(set(actual_hashes) - set(listed))}, "
+                f"extra={sorted(set(listed) - set(actual_hashes))}"
             )
-        for rel, digest in actual.items():
+        for rel, digest in actual_hashes.items():
             if listed.get(rel) != digest:
                 errors.append(f"SHA256 mismatch for {rel}")
 
@@ -190,7 +215,7 @@ def verify() -> int:
 
     print(
         f"PRIMER VERIFY: PASS (chapters={len(manifest.get('chapters', []))}, "
-        f"md_files={len(md_files)}, sha256_verified={len(tracked_files())}, pycache=0)"
+        f"md_files={len(md_files)}, sha256_verified={len(all_tracked)}, pycache=0)"
     )
     return 0
 
